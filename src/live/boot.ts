@@ -2,7 +2,7 @@ import { MARKET_TAPE_SYMBOLS } from "../lib/markets";
 import { normalizeSymbol } from "../lib/quotes";
 import { viewSnapshot } from "../lib/view";
 import type { PortfolioFile, Quote } from "../lib/types";
-import { loadTencentQuotes, pickLiveQuote } from "./feed";
+import { loadExtendedQuotes, loadTencentQuotes, pickLiveQuote } from "./feed";
 import { renderPage, type PageBooks } from "../pages/render";
 
 const POLL_MS = 5_000;
@@ -39,6 +39,7 @@ async function redraw(manual: boolean): Promise<void> {
       ]),
     ];
     const serverPromise = loadServerQuotes();
+    const extendedPromise = loadExtendedQuotes(symbols, books.fallback);
     let live: Quote[] | null = null;
     try {
       live = await loadTencentQuotes(symbols, books.fallback);
@@ -46,8 +47,10 @@ async function redraw(manual: boolean): Promise<void> {
       live = null;
     }
     const server = await serverPromise;
-    if (!live && server.length === 0) throw new Error("行情加载失败");
-    const quotes = mergeNewer(live ?? books.fallback, server);
+    const extended = await extendedPromise;
+    if (!live && server.length === 0 && extended.length === 0) throw new Error("行情加载失败");
+    const published = mergeNewer(live ?? books.fallback, server);
+    const quotes = extended.length ? mergeNewer(extended, published) : published;
     const nextKey = priceKey(quotes);
     if (!manual && nextKey === sessionStorage.getItem("folio-prices")) return;
     sessionStorage.setItem("folio-prices", nextKey);
