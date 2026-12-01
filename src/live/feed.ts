@@ -41,7 +41,7 @@ function quoteMillis(quote: Quote | null | undefined): number {
   return Number.isFinite(time) ? time : Number.NEGATIVE_INFINITY;
 }
 
-function withBaseline(quote: Quote, baseline: number): Quote {
+function withBaseline(quote: Quote, baseline: number, baselineAt?: string | null): Quote {
   if (!Number.isFinite(baseline) || baseline <= 0) return quote;
   const change = quote.price - baseline;
   return {
@@ -49,7 +49,17 @@ function withBaseline(quote: Quote, baseline: number): Quote {
     previousClose: baseline,
     change,
     changePercent: (change / baseline) * 100,
+    baselineAt: baselineAt === undefined ? (quote.baselineAt ?? null) : baselineAt,
   };
+}
+
+function trustedBaseline(quotes: Quote[], dayStart: number): Quote | null {
+  for (const quote of quotes) {
+    if (!quote.baselineAt || !(quote.previousClose > 0)) continue;
+    const at = Date.parse(quote.baselineAt);
+    if (Number.isFinite(at) && Math.abs(at - dayStart) <= 2 * 60 * 1000) return quote;
+  }
+  return null;
 }
 
 /**
@@ -63,7 +73,9 @@ export function pickLiveQuote(fresh: Quote | null, fallback: Quote | undefined, 
   if (candidates.length === 0) return null;
   const newest = candidates.reduce((best, quote) => (quoteMillis(quote) >= quoteMillis(best) ? quote : best));
   const dayStart = lastSettlementAt(now).getTime();
-  if (!(quoteMillis(newest) >= dayStart)) return withBaseline(newest, newest.price);
+  if (!(quoteMillis(newest) >= dayStart)) return withBaseline(newest, newest.price, null);
+  const trusted = trustedBaseline(candidates, dayStart);
+  if (trusted) return withBaseline(newest, trusted.previousClose, trusted.baselineAt);
   const anchor = candidates.reduce<Quote | undefined>((best, quote) => {
     const time = quoteMillis(quote);
     if (!(time <= dayStart)) return best;

@@ -176,7 +176,7 @@ export function PortfolioDashboard({
               className={cn("font-stat text-[clamp(26px,3.1vw,40px)] font-bold leading-none", signedClass(totals.dayPnl))}
             />
           }
-          hint={`${formatPercent(totals.dayPnlPercent)} · 较上一交易日收盘${market.state === "night" ? " · 夜盘" : ""}`}
+          hint={`${formatPercent(totals.dayPnlPercent)} · 自美东 20:00 起${market.state === "night" ? " · 夜盘" : ""}`}
           tone={totals.dayPnl}
         />
         <StatTile
@@ -219,7 +219,7 @@ export function PortfolioDashboard({
         />
       </section>
 
-      <SectionTitle title="大盘" tag="Indices" hint="较上一交易日收盘 · 与今日同一口径" />
+      <SectionTitle title="大盘" tag="Indices" hint="与今日同一口径，自美东 20:00 起" />
       <MarketTape quotes={snapshot.indices ?? []} marketState={market.state} />
 
       <SectionTitle title="持仓地图" tag="Map" hint="方块面积 = 仓位占比" />

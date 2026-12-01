@@ -353,9 +353,29 @@ type ChartBar = {
 };
 
 type CloseMark = { price: number; time: number };
+type SettlementMark = { baseline: CloseMark; livePrice: number | null; nearCutoff: boolean };
 
 const BASELINE_CACHE_MS = 5 * 60 * 1000;
-let baselineCache: { settlement: number; until: number; prices: Map<string, CloseMark> } | null = null;
+const CUTOFF_SLACK_SEC = 36 * 60 * 60;
+let baselineCache: { settlement: number; until: number; prices: Map<string, SettlementMark> } | null = null;
+
+function lastBarAtOrBefore(bars: ChartBar, settlementSec: number, slackSec: number): CloseMark | null {
+  const timestamps = bars.timestamp ?? [];
+  const closes = bars.close ?? [];
+  let bestTs = -1;
+  let best: number | null = null;
+  for (let i = 0; i < timestamps.length; i += 1) {
+    const ts = timestamps[i];
+    const close = closes[i];
+    if (ts == null || typeof close !== "number" || !Number.isFinite(close) || close <= 0) continue;
+    if (ts > settlementSec || settlementSec - ts > slackSec) continue;
+    if (ts >= bestTs) {
+      bestTs = ts;
+      best = close;
+    }
+  }
+  return best == null ? null : { price: best, time: bestTs };
+}
 
 function closeAtOrBefore(bars: ChartBar, settlementSec: number): CloseMark | null {
   const timestamps = bars.timestamp ?? [];
@@ -376,8 +396,34 @@ function closeAtOrBefore(bars: ChartBar, settlementSec: number): CloseMark | nul
   return best == null ? null : { price: best, time: bestTs };
 }
 
-async function settlementPrint(symbol: string, settlementSec: number): Promise<CloseMark | null> {
+async function settlementPrint(symbol: string, settlementSec: number): Promise<SettlementMark | null> {
   const hosts = ["https://query1.finance.yahoo.com", "https://query2.finance.yahoo.com"];
+  for (const host of hosts) {
+    try {
+      const url = `${host}/v8/finance/chart/${encodeURIComponent(symbol)}?period1=${settlementSec - 36 * 60 * 60}&period2=${settlementSec + 90}&interval=1m&includePrePost=true`;
+      const payload = await yahooJson<{
+        chart?: {
+          result?: Array<{
+            meta?: { fulldayPrice?: number };
+            timestamp?: number[];
+            indicators?: { quote?: Array<{ close?: Array<number | null> }> };
+          }>;
+        };
+      }>(url);
+      const result = payload.chart?.result?.[0];
+      if (!result) continue;
+      const baseline = lastBarAtOrBefore(
+        { timestamp: result.timestamp, close: result.indicators?.quote?.[0]?.close },
+        settlementSec,
+        CUTOFF_SLACK_SEC,
+      );
+      const live = Number(result.meta?.fulldayPrice);
+      const livePrice = Number.isFinite(live) && live > 0 ? live : null;
+      if (baseline) return { baseline, livePrice, nearCutoff: true };
+    } catch {
+      // try the other host
+    }
+  }
   for (const host of hosts) {
     try {
       const url = `${host}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1mo`;
@@ -395,7 +441,7 @@ async function settlementPrint(symbol: string, settlementSec: number): Promise<C
         { timestamp: result.timestamp, close: result.indicators?.quote?.[0]?.close },
         settlementSec,
       );
-      if (price != null) return price;
+      if (price != null) return { baseline: price, livePrice: null, nearCutoff: false };
     } catch {
       // try the other host
     }
@@ -414,31 +460,42 @@ async function applySettlementBaselines(
   const cached =
     baselineCache && baselineCache.settlement === settlement.getTime() && baselineCache.until > now
       ? baselineCache.prices
-      : new Map<string, CloseMark>();
+      : new Map<string, SettlementMark>();
   const missing = quotes.map((quote) => quote.symbol).filter((symbol) => !cached.has(symbol));
   if (missing.length > 0) {
     const found = await Promise.all(
       missing.map(async (symbol) => [symbol, await settlementPrint(symbol, settlementSec)] as const),
     );
     for (const [symbol, mark] of found) {
-      if (mark != null) cached.set(symbol, mark);
+      if (mark?.baseline != null) cached.set(symbol, mark);
     }
     baselineCache = { settlement: settlement.getTime(), until: now + BASELINE_CACHE_MS, prices: cached };
   }
 
   return quotes.map((quote) => {
-    let baseline = cached.get(quote.symbol);
+    const mark = cached.get(quote.symbol);
+    let baseline = mark?.baseline ?? null;
     const regular = regularCloses.get(quote.symbol);
     if (regular && regular.time <= settlementSec && (!baseline || regular.time > baseline.time)) {
       baseline = regular;
     }
-    if (baseline == null || baseline.price === 0) return quote;
-    const change = quote.price - baseline.price;
+    let next = quote;
+    const quoteMs = quote.marketTime ? Date.parse(quote.marketTime) : Number.NaN;
+    if (mark?.livePrice && !(quoteMs >= settlement.getTime())) {
+      next = {
+        ...quote,
+        price: mark.livePrice,
+        marketTime: new Date().toISOString(),
+      };
+    }
+    if (baseline == null || baseline.price === 0) return next;
+    const change = next.price - baseline.price;
     return {
-      ...quote,
+      ...next,
       previousClose: baseline.price,
       change,
       changePercent: (change / baseline.price) * 100,
+      baselineAt: mark?.nearCutoff && baseline === mark.baseline ? settlement.toISOString() : null,
     };
   });
 }

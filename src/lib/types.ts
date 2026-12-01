@@ -72,6 +72,8 @@ export type Quote = {
   volume: number | null;
   spark: number[];
   marketTime: string | null;
+  /** When this previous close is the 20:00 ET settlement price, the instant of that cutoff. */
+  baselineAt?: string | null;
 };
 
 export type MarketState = "pre" | "open" | "post" | "night" | "closed";
