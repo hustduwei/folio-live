@@ -179,9 +179,9 @@ function table(holdings: Holding[]): string {
         <td><b>${esc(holding.symbol)}</b><small>${esc(holding.name)}</small></td>
         <td>${esc(formatShares(holding.shares))}</td>
         <td>${esc(formatUsd(holding.avgCost))}</td>
-        <td>${esc(formatUsd(holding.price))}</td>
+        <td>${esc(formatUsd(holding.price))}<small style="color:${tone(holding.changePercent)}">${esc(formatPercent(holding.changePercent))}</small></td>
         <td>${esc(formatUsdWhole(holding.marketValue))}</td>
-        <td style="color:${tone(holding.dayPnl)}">${esc(formatSignedUsdWhole(holding.dayPnl))}</td>
+        <td style="color:${tone(holding.dayPnl)}">${esc(formatSignedUsdWhole(holding.dayPnl))}<small style="color:${tone(holding.dayPnl)}">${esc(formatPercent(holding.dayPnlPercent))}</small></td>
         <td style="color:${tone(holding.pnl)}">${esc(formatPercent(holding.pnlPercent))}</td>
         <td>${esc(formatWeight(holding.weight))}</td>
       </tr>`,
