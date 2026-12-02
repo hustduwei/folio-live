@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "cash": 2757.32,
+  "cash": 5720.32,
   "capital": [
     {
       "id": "cap-principal",
@@ -347,6 +347,28 @@
       "shares": 5,
       "price": 396,
       "executedAt": "2026-11-27T17:00:00.000Z",
+      "note": "卖出所得计入现金",
+      "affectsCash": true
+    },
+    {
+      "id": "dc29ba7b-60d4-4167-ae84-a14b716e1bde",
+      "symbol": "TSLA",
+      "name": "特斯拉",
+      "side": "sell",
+      "shares": 4,
+      "price": 422,
+      "executedAt": "2026-12-01T16:30:00.000Z",
+      "note": "卖出所得计入现金",
+      "affectsCash": true
+    },
+    {
+      "id": "b8346d56-50ee-4483-8073-4a5a71821a1a",
+      "symbol": "TSLA",
+      "name": "特斯拉",
+      "side": "sell",
+      "shares": 3,
+      "price": 425,
+      "executedAt": "2026-12-01T19:00:00.000Z",
       "note": "卖出所得计入现金",
       "affectsCash": true
     }
