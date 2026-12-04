@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "cash": 5720.32,
+  "cash": 4816.32,
   "capital": [
     {
       "id": "cap-principal",
@@ -370,6 +370,16 @@
       "price": 425,
       "executedAt": "2026-12-01T19:00:00.000Z",
       "note": "卖出所得计入现金",
+      "affectsCash": true
+    },
+    {
+      "id": "9748d59f-838e-4d97-bfee-b157c94003d2",
+      "symbol": "CRCL",
+      "name": "Circle Internet Group",
+      "side": "buy",
+      "shares": 20,
+      "price": 45.2,
+      "executedAt": "2026-12-03T17:00:00.000Z",
       "affectsCash": true
     }
   ]
